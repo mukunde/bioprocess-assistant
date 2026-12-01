@@ -23,7 +23,9 @@ Watch Ministral 3 3B Instruct answer French and English questions with Neo4j cit
 
 ### Inspect the evidence
 
-In Chainlit, open **Voir les preuves** to see the retained paths and their PDF citations, or the Cypher sent to Neo4j. These screenshots use a simulated case. On the reference Windows PC, Ministral on CPU showed both paths on the original M01 and no path on ML06. The M01 portability wording returned only the yield path. [Live validation](docs/validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md)
+Open **Voir les preuves** in Chainlit to inspect retained paths, PDF citations, and Cypher. The screenshots use simulated data.
+In the live CPU replay after the search prompt fix, both M01 wordings returned two paths. The portability wording's third search scored 2.48, below the 2.50 threshold, and added no path. ML06 abstained without a search.
+[Live validation](docs/validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md#controlled-comparison-and-prompt-correction)
 
 <img src="media/chainlit-graph-evidence/retained-paths.jpg" width="48%" alt="Chainlit evidence panel showing separate paths for pressure rise and yield drop"> <img src="media/chainlit-graph-evidence/executed-cypher.jpg" width="48%" alt="Chainlit evidence panel showing the first Cypher query and its bound parameter">
 

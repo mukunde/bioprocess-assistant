@@ -349,20 +349,26 @@ includes corrected page references. An existing database needs a refresh
 to pick them up.
 [PR #158](https://github.com/mukunde/bioprocess-assistant/pull/158) · [Offline evidence tests](../tests/test_graph_answer_evidence.py) · [Screenshots](../README.md#inspect-the-evidence)
 
-The live check on the reference Windows PC confirmed both paths, both
-Cypher parameter sets, and PDF navigation for original M01. ML06 abstained
-without any path or citation. With the portability wording, Ministral
-combined both symptoms into one search and returned only the yield path.
-[Live CPU validation](validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md)
+At the matched-settings baseline, the M01 portability wording combined
+both symptoms into one search and returned only the yield path. After
+the Ministral search prompt fix, both M01 wordings retained both paths
+and displayed 14 PDF links each on the reference Windows PC. The
+portability wording issued a third search for the flow-through detail.
+It scored 2.48 against the 2.50 threshold and contributed no path or
+citation. ML06 abstained without a Neo4j search. The targeted offline
+suite passed 67 tests.
+[PR #161](https://github.com/mukunde/bioprocess-assistant/pull/161) · [Live CPU replay](validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md#controlled-comparison-and-prompt-correction)
 
 ## Next priority
 
-Compare the original and portability wordings of M01 with the same
-response language, model, and search threshold. Use both queries and
-retained paths as acceptance criteria before changing the local search
-prompt. Keep ML06 as the abstention control.
+Run the second-PC CPU protocol when another Windows PC is available.
+Record whether the portability wording returns both paths with PDF
+citations and whether the pressure-limit probe abstains. Record the
+extra search if it recurs. Revisit the search prompt if the run loses
+a required path or fails the abstention check.
+[Second-PC protocol](validation/WINDOWS-GRAPH-CHAT-SECOND-PC.md)
 
-The second-PC run and frozen LX comparison remain pending.
+The frozen LX comparison remains pending until its own memory gate passes.
 
 ## Pending validation
 

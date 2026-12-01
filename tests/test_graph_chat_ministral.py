@@ -4,7 +4,7 @@ import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import graph_chat_ministral as local
 import start_local_graph_chat as launcher
@@ -136,6 +136,56 @@ class MinistralTests(unittest.TestCase):
                 self.assertEqual(model.call_args.kwargs["format"]["properties"]["result_ids"]["maxItems"], 0)
                 self.assertEqual(metadata["status"], "refuse")
                 self.assertNotIn("Source", answer)
+
+    def test_m01_wordings_use_separate_searches_before_selection(self):
+        questions = (
+            "During Protein A capture, I measured rising column pressure and falling capture yield, "
+            "with antibody in the flow-through. What checks does the graph support for these two observations?",
+            "My column pressure is higher than usual, my capture yield has dropped, "
+            "and I find antibody in the flow-through. What should I check?",
+        )
+        phrases = ("rising column pressure", "capture yield drop with antibody in flow-through")
+        symptoms = ("High column pressure", "Capture step yield drop")
+        for question in questions:
+            with self.subTest(question=question), patch.object(local, "_chat", side_effect=[
+                {"tool_calls": [tool_result(phrase) for phrase in phrases]},
+                {"content": selection("answer", "en", [0, 1])},
+            ]) as model, patch.object(local, "query_graph", side_effect=map(found, symptoms)) as search:
+                metadata = {}
+                answer, _, _ = local.run_ministral(question, language="en", answer_metadata=metadata)
+                plan, select = model.call_args_list
+                plan_messages = plan.args[0]
+                self.assertIn("Each query_graph call retrieves one symptom.", plan_messages[0]["content"])
+                self.assertIn("Keep supporting clues in the same call", plan_messages[0]["content"])
+                self.assertIn('query_graph(symptom="low capture yield with antibody in the flow-through")',
+                              plan_messages[0]["content"])
+                self.assertEqual(plan_messages[1], {"role": "user", "content": question})
+                self.assertIn("tools", plan.kwargs)
+                self.assertNotIn(local.SEARCH_GUIDANCE, select.args[0][0]["content"])
+                self.assertEqual(select.kwargs["format"]["properties"]["result_ids"]["items"]["enum"], [0, 1])
+                self.assertEqual(search.call_args_list, [call(phrase, min_score=2.5) for phrase in phrases])
+                self.assertEqual(metadata["symptoms"], list(symptoms))
+                for symptom in symptoms:
+                    self.assertIn(f"{symptom} action", answer)
+
+    def test_ml06_search_instructions_and_abstention_without_results(self):
+        question = (
+            "The redundant pressure readings disagree during Protein A capture, so there is no "
+            "confirmed rise in pressure. Does that justify cleaning or repacking the column?"
+        )
+        with patch.object(local, "_chat", side_effect=[
+            {}, {"content": selection("refuse", "en", [])},
+        ]) as model, patch.object(local, "query_graph") as search:
+            metadata = {}
+            answer, score, _ = local.run_ministral(question, language="en", answer_metadata=metadata)
+        prompt = model.call_args_list[0].args[0][0]["content"]
+        self.assertIn("An unconfirmed pressure increase or disagreeing measurements alone requires", prompt)
+        self.assertIn("zero tool calls.", prompt)
+        search.assert_not_called()
+        self.assertIsNone(score)
+        self.assertEqual(metadata["status"], "refuse")
+        self.assertEqual(metadata["symptoms"], [])
+        self.assertNotIn("Source", answer)
 
     def test_invalid_output_cannot_surface_facts(self):
         for raw in ("not json", selection("answer", "fr", [1]), selection("answer", "en", [0])):

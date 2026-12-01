@@ -14,6 +14,17 @@ LOCAL_LANGUAGES = {"fr": "Français", "en": "English"}
 MAX_TOOL_CALLS = 5
 HYBRID_GPU_LAYERS = 13
 
+SEARCH_GUIDANCE = """Plan Neo4j searches for this turn. Search confirmed problems only.
+An unconfirmed pressure increase or disagreeing measurements alone requires
+zero tool calls. Do not query for cleaning or repacking in that situation.
+Each query_graph call retrieves one symptom. Never put two separate symptoms
+in one call. Keep supporting clues in the same call as their symptom.
+Example: confirmed high pressure and low capture yield with antibody in the
+flow-through require exactly these two kinds of calls:
+- query_graph(symptom="high column pressure")
+- query_graph(symptom="low capture yield with antibody in the flow-through")
+Do not make a third call for the antibody observation."""
+
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -86,7 +97,11 @@ def run_ministral(user_message, min_score=DEFAULT_MIN_MATCH_SCORE, *, language, 
     answer_metadata.update(status="error", symptoms=[])
     tool = TOOLS[0]
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_message}]
-    first = _chat(messages, tools=[{"type": "function", "function": {
+    search_messages = [
+        {"role": "system", "content": f"{SEARCH_GUIDANCE}\n\n{SYSTEM_PROMPT}"},
+        messages[1],
+    ]
+    first = _chat(search_messages, tools=[{"type": "function", "function": {
         "name": tool["name"],
         "description": tool["description"],
         "parameters": tool["input_schema"],

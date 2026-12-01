@@ -380,9 +380,10 @@ eight checks and record CPU residency, memory at startup, citation and
 abstention behavior, and restart on the same ports.
 
 The frozen LX01–LX12 comparison of Ministral, Qwen, and Gemma remains pending
-until the full stack meets the 1,024 MiB gate after loading. The latest
-attempt stopped before LX01 with 353.4 MiB available and sent no scored
-question.
+until the full Iris Xe stack meets the 1,024 MiB gate. On 1 December 2026,
+Python 3.13.0 and all 135 recorded dependencies were restored. Ministral
+loaded on Iris Xe, but only 218.5 MiB was available before LX01. The
+launcher paused with no scored case or historical regression sent.
 
 ## Follow-up work
 

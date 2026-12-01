@@ -4,10 +4,12 @@ from __future__ import annotations
 import os
 import math
 from pathlib import Path
+from textwrap import dedent
 
 from dotenv import dotenv_values
 from neo4j import Driver, GraphDatabase
 
+from graph_answer_evidence import record_graph_search
 from graph_chat_tracing import TRACE_ENV
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -76,7 +78,7 @@ def query_graph(symptom: str, min_score: float = DEFAULT_MIN_MATCH_SCORE) -> dic
             "causes": [],
         }
 
-    query = """
+    query = dedent("""
     CALL db.index.fulltext.queryNodes('symptom_text', $q) YIELD node AS s, score
     WITH s, score ORDER BY score DESC LIMIT 1
     MATCH (s)-[:INDICATES]->(c:Cause)
@@ -91,10 +93,12 @@ def query_graph(symptom: str, min_score: float = DEFAULT_MIN_MATCH_SCORE) -> dic
            a.description AS action_description,
            a.source AS action_source
     ORDER BY c.name, a.name
-    """
+    """).strip()
     driver = _get_driver()
+    parameters = {"q": sanitized}
     with driver.session(database=os.environ["NEO4J_DATABASE"]) as session:
-        rows = list(session.run(query, q=sanitized))
+        rows = list(session.run(query, **parameters))
+    record_graph_search(query, parameters, rows[0]["match_score"] if rows else None, min_score)
 
     if not rows:
         return {

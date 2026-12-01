@@ -6,6 +6,8 @@ import html
 import json
 import re
 
+from graph_answer_evidence import record_selected_paths
+
 
 class RejectionReason(StrEnum):
     INVALID_JSON = "invalid_json"
@@ -104,4 +106,5 @@ def render_selection(raw: str, results: list[dict]) -> tuple[str, dict]:
         metadata["symptoms"].append(symptom["name"])
     if language == "fr":
         sections.insert(0, "Les descriptions techniques ci-dessous sont conservées dans la langue anglaise du graphe.")
+    record_selected_paths(results, ids)
     return "\n\n---\n\n".join(sections), metadata

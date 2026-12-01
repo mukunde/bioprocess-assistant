@@ -18,11 +18,14 @@ the Anthropic API, and Chainlit displays the selected facts and citations.
 ### Local CPU demo
 
 Watch Ministral 3 3B Instruct answer French and English questions with Neo4j citations.
-Playback was verified from this README on [GitHub Pages](https://mukunde.github.io/bioprocess-assistant/ministral/).
 
 <a href="https://mukunde.github.io/bioprocess-assistant/ministral/"><img src="media/chainlit-ministral-cpu/exports/brag.jpg" width="440" alt="Play the 25-second Ministral CPU demo"></a>
 
-[Play the local Ministral demo](https://mukunde.github.io/bioprocess-assistant/ministral/)
+### Inspect the evidence
+
+In Chainlit, open **Voir les preuves** to see the retained paths and their PDF citations, or the Cypher sent to Neo4j. These screenshots use a simulated two-symptom case.
+
+<img src="media/chainlit-graph-evidence/retained-paths.jpg" width="48%" alt="Chainlit evidence panel showing separate paths for pressure rise and yield drop"> <img src="media/chainlit-graph-evidence/executed-cypher.jpg" width="48%" alt="Chainlit evidence panel showing the first Cypher query and its bound parameter">
 
 ## Run locally
 
@@ -145,10 +148,6 @@ The second-PC run and the frozen LX01–LX12 comparison remain pending.
 ## Documentation
 
 [Documentation index](docs/README.md) · [Roadmap](docs/ROADMAP.md) · [Contribution and Markdown checks](AGENTS.md)
-
-- `app.py`, `agent.py`, and `tools.py` handle graph chat and retrieval.
-- `demo/` and `serving/` contain local demos and documentary serving.
-- `ingestion/`, `eval/`, and `experiments/` contain the evidence pipeline and checks.
 
 ## Ownership and license
 

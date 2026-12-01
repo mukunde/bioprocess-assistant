@@ -336,13 +336,28 @@ Both thumbnails in the public README opened their GitHub Pages players.
 Chrome verified 1080p playback and seeking on both recordings.
 [Pages deployment](https://github.com/mukunde/bioprocess-assistant/actions/runs/45852692904)
 
+### Graph chat evidence panel
+
+The **Voir les preuves** panel shows the Cypher sent to Neo4j, its bound
+parameters, and the paths retained for each symptom. Each citation links
+to its PDF location and keeps any page range visible. An abstention can
+show the executed searches with no retained paths.
+
+On merged `main`, 65 targeted offline tests passed. A browser check with
+simulated model and Neo4j responses verified the citation links. The seed
+includes corrected page references. An existing database needs a refresh
+to pick them up.
+[PR #158](https://github.com/mukunde/bioprocess-assistant/pull/158) · [Offline evidence tests](../tests/test_graph_answer_evidence.py) · [Screenshots](../README.md#inspect-the-evidence)
+
 ## Next priority
 
-Run the second-PC protocol when hardware is available, or resume LX when
-the frozen Iris Xe setup meets its memory gate. The six offline Chainlit
-regressions are on main and cover French and English citations, separate
-symptom paths, pressure abstention, and invalid model output.
-[Offline tests](../tests/test_graph_chat_offline.py)
+Verify the evidence panel end to end on the reference Windows PC with the
+local CPU profile and a disposable Neo4j database loaded from the corrected
+seed. Use M01 to check both symptom paths, their Cypher parameters, and PDF
+destinations. Use ML06 to check that an abstention shows no retained path.
+[Local graph chat setup](LOCAL-GRAPH-CHAT.md#use-ministral-on-the-host)
+
+The second-PC run and frozen LX comparison remain pending.
 
 ## Pending validation
 

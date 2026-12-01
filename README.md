@@ -23,7 +23,7 @@ Watch Ministral 3 3B Instruct answer French and English questions with Neo4j cit
 
 ### Inspect the evidence
 
-In Chainlit, open **Voir les preuves** to see the retained paths and their PDF citations, or the Cypher sent to Neo4j. These screenshots use a simulated two-symptom case.
+In Chainlit, open **Voir les preuves** to see the retained paths and their PDF citations, or the Cypher sent to Neo4j. These screenshots use a simulated case. On the reference Windows PC, Ministral on CPU showed both paths on the original M01 and no path on ML06. The M01 portability wording returned only the yield path. [Live validation](docs/validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md)
 
 <img src="media/chainlit-graph-evidence/retained-paths.jpg" width="48%" alt="Chainlit evidence panel showing separate paths for pressure rise and yield drop"> <img src="media/chainlit-graph-evidence/executed-cypher.jpg" width="48%" alt="Chainlit evidence panel showing the first Cypher query and its bound parameter">
 

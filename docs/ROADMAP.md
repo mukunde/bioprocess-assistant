@@ -349,13 +349,18 @@ includes corrected page references. An existing database needs a refresh
 to pick them up.
 [PR #158](https://github.com/mukunde/bioprocess-assistant/pull/158) · [Offline evidence tests](../tests/test_graph_answer_evidence.py) · [Screenshots](../README.md#inspect-the-evidence)
 
+The live check on the reference Windows PC confirmed both paths, both
+Cypher parameter sets, and PDF navigation for original M01. ML06 abstained
+without any path or citation. With the portability wording, Ministral
+combined both symptoms into one search and returned only the yield path.
+[Live CPU validation](validation/CHAINLIT-GRAPH-EVIDENCE-CPU.md)
+
 ## Next priority
 
-Verify the evidence panel end to end on the reference Windows PC with the
-local CPU profile and a disposable Neo4j database loaded from the corrected
-seed. Use M01 to check both symptom paths, their Cypher parameters, and PDF
-destinations. Use ML06 to check that an abstention shows no retained path.
-[Local graph chat setup](LOCAL-GRAPH-CHAT.md#use-ministral-on-the-host)
+Compare the original and portability wordings of M01 with the same
+response language, model, and search threshold. Use both queries and
+retained paths as acceptance criteria before changing the local search
+prompt. Keep ML06 as the abstention control.
 
 The second-PC run and frozen LX comparison remain pending.
 

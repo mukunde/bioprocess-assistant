@@ -65,7 +65,7 @@ SET c4.description = "Bed that has compacted over cycles (poor flow distribution
 
 MERGE (a3:Action {name: "Run a reinforced CIP suited to the resin"})
 SET a3.description = "For MabSelect SuRe / SuRe LX: wash with 2 CV of 100-500 mM NaOH, 10-15 min contact, then >=5 CV of sterile-filtered binding buffer. For non-alkali-tolerant Protein A Sepharose: 6 M guanidine HCl or 70% ethanol at reduced flow rate. For severe lipid fouling: add a 0.1% non-ionic detergent step (e.g. Triton X-100).",
-    a3.source = "Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p166-167, Cleaning sections; Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - Cleaning and sanitization (p4)";
+    a3.source = "Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p166-167, Cleaning sections; Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - Cleaning and sanitization (p5)";
 
 MERGE (a4:Action {name: "Test column efficiency and re-pack if needed"})
 SET a4.description = "Inject acetone (which does not interact with the resin) and measure the asymmetry factor A_s = b/a on the peak at 10% of its height. Target: 0.80 <= A_s <= 1.80. If outside the range, unpack and repack per the standard procedure. Verify that the loading flow rate does not exceed 70% of the reference packing flow rate.",
@@ -87,12 +87,12 @@ MERGE (c4)-[:RESOLVED_BY]->(a4);
 
 MERGE (s3:Symptom {name: "Aggregates / HMW in the elution pool"})
 SET s3.description = "The Protein A capture elution pool contains a significant fraction of aggregates (HMW, dimers, polymers) above product spec, detectable by analytical SEC. A structural risk of Protein A capture, due to the acidic pH required to release the mAb from the ligand.",
-    s3.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Method development (mAb eluted at pH 3-4); Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p122, Dimers and aggregates",
+    s3.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Method development (mAb eluted at pH 3-4); Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p122, Dimers and aggregates",
     s3.keywords = "aggregates aggregation HMW high molecular weight dimers polymers SEC";
 
 MERGE (c5:Cause {name: "Elution pH too low or prolonged acidic contact time"})
 SET c5.description = "Protein A elution is performed in acidic conditions (typically pH 3.0-3.5 on MabSelect SuRe). The lower the pH and the longer the mAb stays exposed to it, the larger the aggregate fraction. Sensitivity varies with the mAb sequence.",
-    c5.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p2-3, Generic elution conditions and Fig 10 (distribution of elution pH, MabSelect vs MabSelect SuRe)";
+    c5.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Generic elution conditions and Fig 10 (distribution of elution pH, MabSelect vs MabSelect SuRe)";
 
 MERGE (c6:Cause {name: "No rapid neutralization of the elution pool"})
 SET c6.description = "Once collected, the pool stays at acidic pH until neutralization. The longer the low-pH hold, especially at high concentration (typically >10 g/L on capture), the more aggregate formation progresses post-column.",
@@ -100,7 +100,7 @@ SET c6.description = "Once collected, the pool stays at acidic pH until neutrali
 
 MERGE (a5:Action {name: "Optimize elution pH to the highest tolerable and prefer a step elution"})
 SET a5.description = "Test elution at pH 3.5 then increase in 0.1-unit steps to find the highest pH that still elutes quantitatively (>95% recovery). Prefer a step elution (defined volume at the target pH) over a continuous gradient, which prolongs exposure to acidic pH.",
-    a5.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p2-3, Generic elution conditions and Fig 10; p4, Method development";
+    a5.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Generic elution conditions and Fig 10; p5, Method development";
 
 MERGE (a6:Action {name: "Collect into a neutralizing buffer and plan an IEX/SEC polishing step"})
 SET a6.description = "Collect the elution fractions directly into a neutralizing buffer pre-charged in the pool tank (e.g. 1 M Tris-HCl pH 8.0 or 1 M sodium acetate pH 5.5, about 10% v/v of the elution volume) to bring the pH to 5-6 within minutes. If the aggregate spec is still not met, add a downstream multimodal ion-exchange chromatography (e.g. Capto adhere) or SEC (Superdex 200) as a polishing step.",
@@ -170,7 +170,7 @@ SET c10.description = "When the CIP is undersized (dilute NaOH, too-short contac
 
 MERGE (a9:Action {name: "High-throughput screen the optimal wash conditions"})
 SET a9.description = "Use PreDictor 96-well filter plates or HiTrap/HiScreen prepacked columns in HTS to screen different post-load wash conditions: conductivity variations (150-500 mM NaCl), additives disrupting non-specific interactions (250 mM arginine, 100 mM sodium caprylate). Select the conditions that reduce residual HCPs without degrading mAb recovery.",
-    a9.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Method development (PreDictor 96-well plates and HiTrap/HiScreen recommended for HTS optimization)";
+    a9.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Method development (PreDictor 96-well plates and HiTrap/HiScreen recommended for HTS optimization)";
 
 MERGE (a10:Action {name: "Tighten the CIP and add a downstream multimodal AEX polishing step"})
 SET a10.description = "On MabSelect SuRe: wash between cycles with 2 CV of 0.1-0.5 M NaOH, 10-15 min contact, then >=5 CV of sterile-filtered binding buffer. Independently, plan a downstream multimodal anion-exchange chromatography step (Capto adhere or Capto adhere ImpRes) that removes HCP + DNA + leached Protein A + aggregates in a single step, an explicit Cytiva recommendation for post-capture polishing.",
@@ -192,24 +192,24 @@ MERGE (c10)-[:RESOLVED_BY]->(a10);
 
 MERGE (s6:Symptom {name: "Bioburden or microbial contamination in the column or elution pool"})
 SET s6.description = "Detection of microbial growth (bacteria, yeast, mold) in the column between cycles or in the elution pool. Exceeds the process bioburden spec (typically <1 CFU/10 mL in biopharma). A process and quality risk, to be addressed before any restart.",
-    s6.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p3, Low risk of host cell protein contamination or carryover (mentions microbial growth in the packed column); p4, Cleaning and sanitization",
+    s6.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p3, Low risk of host cell protein contamination or carryover (mentions microbial growth in the packed column); p5, Cleaning and sanitization",
     s6.keywords = "bioburden microbial contamination microbial growth bacteria yeast mold microbes";
 
 MERGE (c11:Cause {name: "Insufficient routine sanitization for the feedstock"})
 SET c11.description = "For feedstocks particularly rich in microbial load or in difficult contaminants (lipids, cell debris not removed by clarification), 0.1-0.5 M NaOH alone may not be enough. The MabSelect SuRe Data File explicitly acknowledges this and proposes alternative protocols.",
-    c11.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Cleaning and sanitization (explicit mention of challenging feedstocks with recommendation of a reducing agent or NaOH + IPA combination)";
+    c11.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Cleaning and sanitization (explicit mention of challenging feedstocks with recommendation of a reducing agent or NaOH + IPA combination)";
 
 MERGE (c12:Cause {name: "Unsuitable column storage between runs"})
 SET c12.description = "Column stored outside recommended conditions (without a bacteriostat such as ethanol or benzyl alcohol, outside the 2-8C range, or for an undocumented duration), leading to microbial growth during the hold. Higher risk on long campaigns with intermediate stops.",
-    c12.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Storage (20% ethanol or 2% benzyl alcohol at 2-8C); Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p168, Storage of biological samples (Appendix 6)";
+    c12.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Storage (20% ethanol or 2% benzyl alcohol at 2-8C); Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p168, Storage of biological samples (Appendix 6)";
 
 MERGE (a11:Action {name: "Reinforce the sanitization protocol (NaOH + IPA or add a reducing agent)"})
 SET a11.description = "Switch to a combined 0.1 M NaOH + 40% isopropanol sanitization (efficacy demonstrated by Cytiva on MabSelect SuRe). For very challenging feedstocks, add a prior cycle with a reducing agent (thioglycerol or DTT) followed by 0.1-0.5 M NaOH. Document contact time, concentration, and cycle frequency in the CIP procedure.",
-    a11.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Cleaning and sanitization (textual recommendations 0.1 M NaOH + 40% IPA; DTT/thioglycerol option for challenging feedstocks)";
+    a11.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Cleaning and sanitization (textual recommendations 0.1 M NaOH + 40% IPA; DTT/thioglycerol option for challenging feedstocks)";
 
 MERGE (a12:Action {name: "Standardize storage in 20% ethanol or 2% benzyl alcohol at 2-8C"})
 SET a12.description = "Before any prolonged stop, flush the column with >=5 CV of the storage solution (20% ethanol or 2% benzyl alcohol). Keep at 2-8C, document the duration. At restart: flush with 3-5 CV of distilled water then re-equilibrate before loading. Do not store at room temperature or dry.",
-    a12.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p4, Storage; Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p168, Storage of biological samples";
+    a12.source = "Cytiva, MabSelect SuRe Data File, CY12754-10Jul20-DF (2020) - p5, Storage; Cytiva, Affinity Chromatography Vol. 1: Antibodies Handbook, CY13981-25Jan21-HB (2021) - p168, Storage of biological samples";
 
 MATCH (s6:Symptom {name: "Bioburden or microbial contamination in the column or elution pool"}),
       (c11:Cause {name: "Insufficient routine sanitization for the feedstock"}),

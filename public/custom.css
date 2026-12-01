@@ -99,3 +99,87 @@ img.logo {
   color: hsl(var(--foreground));
   font-style: normal;
 }
+/* Answer evidence uses a vertical tree when the sidebar is narrow. */
+.graph-evidence {
+  container: graph-evidence / inline-size;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  line-height: 1.5;
+  min-width: 0;
+}
+
+.graph-evidence [role="tablist"] {
+  height: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.graph-evidence [role="tab"] { min-height: 2.75rem; white-space: normal; }
+.graph-evidence :is(summary, a, [role="tab"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.graph-evidence-hint, .graph-evidence-empty { margin: 0.75rem 0; }
+.graph-evidence-path, .graph-evidence-query {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+}
+.graph-evidence-path ul { list-style: none; margin: 0; }
+.graph-evidence-branches, .graph-evidence-actions { padding: 0 0 0 0.85rem; }
+.graph-evidence-node {
+  border: 1px solid hsl(var(--border));
+  border-inline-start: 3px solid hsl(var(--muted-foreground));
+  background: hsl(var(--card));
+  border-radius: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.graph-evidence-node[data-kind="symptom"] { border-inline-start-color: hsl(var(--primary)); }
+.graph-evidence-node[data-kind="action"] { border-inline-start-style: double; }
+.graph-evidence-node summary { cursor: pointer; min-height: 2.75rem; padding: 0.5rem; }
+.graph-evidence-node strong { display: block; }
+.graph-evidence-label { font-size: 0.75rem; font-weight: 600; }
+.graph-evidence-citations { border-top: 1px solid hsl(var(--border)); padding: 0.5rem; }
+.graph-evidence-citations li + li { margin-top: 0.5rem; }
+.graph-evidence-citations a { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; }
+.graph-evidence-edge::before {
+  content: "";
+  display: block;
+  margin: 0.15rem 0 0.25rem 0.5rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid hsl(var(--muted-foreground));
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.graph-evidence-query h3, .graph-evidence-query h4 { font-weight: 600; }
+.graph-evidence-query pre {
+  margin: 0.5rem 0;
+  padding: 0.65rem;
+  border-radius: 0.4rem;
+  background: hsl(var(--muted));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@container graph-evidence (min-width: 480px) {
+  .graph-evidence-path, .graph-evidence-branch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 1rem;
+  }
+  .graph-evidence-branch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .graph-evidence-branches, .graph-evidence-actions { padding: 0; }
+  .graph-evidence-branch + .graph-evidence-branch, .graph-evidence-actions li + li { margin-top: 0.5rem; }
+  .graph-evidence-edge { position: relative; }
+  .graph-evidence-edge::before {
+    position: absolute;
+    left: -0.75rem;
+    top: 1rem;
+    margin: 0;
+    transform: rotate(-45deg);
+  }
+}

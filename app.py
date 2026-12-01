@@ -7,6 +7,7 @@ import chainlit as cl
 from chainlit.config import config
 from chainlit.input_widget import Select, Slider
 
+from graph_answer_evidence import capture_graph_evidence
 from tools import DEFAULT_MIN_MATCH_SCORE, resolve_min_score
 
 logger = logging.getLogger(__name__)
@@ -136,17 +137,18 @@ async def on_message(message: cl.Message):
     metadata: dict = {}
     try:
         min_score = resolve_min_score(cl.user_session.get("min_score"))
-        if graph_backend() == "ministral":
-            from graph_chat_ministral import run_ministral
+        with capture_graph_evidence() as evidence:
+            if graph_backend() == "ministral":
+                from graph_chat_ministral import run_ministral
 
-            language = cl.user_session.get("graph_language") or "fr"
-            reply, match_score, threshold = await asyncio.to_thread(
-                run_ministral, message.content, min_score, language=language, answer_metadata=metadata
-            )
-        else:
-            reply, match_score, threshold = await asyncio.to_thread(
-                run_agent, message.content, min_score, answer_metadata=metadata
-            )
+                language = cl.user_session.get("graph_language") or "fr"
+                reply, match_score, threshold = await asyncio.to_thread(
+                    run_ministral, message.content, min_score, language=language, answer_metadata=metadata
+                )
+            else:
+                reply, match_score, threshold = await asyncio.to_thread(
+                    run_agent, message.content, min_score, answer_metadata=metadata
+                )
     except Exception:
         # Keep operational failures distinct from a legitimate knowledge refusal.
         # Details belong in server logs, never in a user-visible Chainlit step.
@@ -167,7 +169,27 @@ async def on_message(message: cl.Message):
             f"seuil actuel : {threshold:.2f}  ·  {verdict}  ·  {outcome}*"
         )
 
-    await cl.Message(content=reply + footer).send()
+    response = cl.Message(content=reply + footer)
+    if metadata.get("status") in {"answer", "refuse"}:
+        saved = cl.user_session.get("graph_answer_evidence")
+        if not isinstance(saved, dict):
+            saved = {}
+            cl.user_session.set("graph_answer_evidence", saved)
+        saved[response.id] = evidence.for_answer(metadata["status"])
+        response.actions.append(cl.Action(name="graph_evidence", label="Voir les preuves", payload={}))
+    await response.send()
+
+
+@cl.action_callback("graph_evidence")
+async def graph_evidence(action):
+    if documentary_mode() or not isinstance(action.forId, str):
+        return
+    saved = cl.user_session.get("graph_answer_evidence")
+    if isinstance(saved, dict) and action.forId in saved:
+        await cl.ElementSidebar.set_title("Preuves de la réponse")
+        await cl.ElementSidebar.set_elements([
+            cl.CustomElement(name="GraphEvidence", props=saved[action.forId])
+        ], key=action.forId)
 
 
 @cl.action_callback("mabselect_submit")

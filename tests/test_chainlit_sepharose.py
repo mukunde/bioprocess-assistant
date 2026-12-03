@@ -92,6 +92,7 @@ class ChainlitSepharoseTests(unittest.IsolatedAsyncioTestCase):
             await app.sepharose_source(SimpleNamespace(payload={'token': token}))
         self.assertEqual(len(self.messages), before + 1)
         msg = self.messages[-1]
+        self.assertIn('**Extrait revu du manuel**', msg['content'])
         self.assertNotIn('elements', msg)
         self.assertIn(api.NOTICE, msg['content'])
         view = json.loads(msg['content'].split('\n```json\n', 1)[1].rsplit('\n```', 1)[0])

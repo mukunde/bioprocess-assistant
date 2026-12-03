@@ -76,7 +76,7 @@ async def start():
         + NOTICE + '\n\n'
         '1. Choose the product and context in **Settings**.\n'
         '2. Confirm your selections and choose **Inspect candidate guidance**.\n'
-        '3. Open a citation to read the original passage.\n\n'
+        '3. Open a citation to read the reviewed excerpt from the manual.\n\n'
         'The selected context is a scenario to explore. Source clicks recheck this candidate.',
     )
 
@@ -170,7 +170,7 @@ async def submit(action):
                                      icon='file-text'))
         body = render(out, submitted)
         if actions:
-            body += '\n\n**Open a source to read the original passage**'
+            body += '\n\n**Open a source to read the reviewed excerpt from the manual**'
         await send_candidate_controls(state, revision, body, actions)
     except Exception:
         if current(state, revision):

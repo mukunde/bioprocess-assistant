@@ -90,7 +90,7 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             msg['content'],
             ui.render(expected, self.settings(pressure=True))
-            + '\n\n**Open a source to read the original passage**',
+            + '\n\n**Open a source to read the reviewed excerpt from the manual**',
         )
         for bundle in expected['context']['bundles']:
             self.assertIn(ui.text(bundle['condition_explanation']), msg['content'])
@@ -115,7 +115,7 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         passage = expected['passage']
         quote = '\n'.join('> ' + ui.text(line) for line in passage['quote'].splitlines())
         self.assertIn(quote, msg['content'])
-        self.assertIn('**Original passage**', msg['content'])
+        self.assertIn('**Extrait revu du manuel**', msg['content'])
         self.assertIn('PDF page '+str(passage['pdf_page_1based']), msg['content'])
         self.assertIn('Printed page '+passage['printed_page_label'], msg['content'])
         attachment, = msg['elements']

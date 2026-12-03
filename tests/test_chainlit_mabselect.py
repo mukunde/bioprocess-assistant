@@ -39,6 +39,8 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         local_registry.Registry(self.root).activate('release-v01')
         self.session = Session()
         self.messages = []
+        self.sidebar = patch.object(ui.cl.ElementSidebar, 'set_elements', new_callable=AsyncMock).start()
+        patch.object(ui.cl.ElementSidebar, 'set_title', new_callable=AsyncMock).start()
         self.remove_action = patch.object(ui.cl.Action, 'remove', autospec=True).start()
         def message(**kwargs):
             self.messages.append(kwargs)
@@ -70,6 +72,15 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
     def source_action(self):
         return SimpleNamespace(payload={'token': next(iter(self.state()['sources']))})
 
+    def evidence(self):
+        panel, = self.sidebar.await_args.args[0]
+        self.assertIsInstance(panel, ui.cl.CustomElement)
+        return panel.props
+
+    def pdf_action(self, source_id):
+        card = next(card for card in self.evidence()['cards'] if card['source_id'] == source_id)
+        return SimpleNamespace(payload={'token': card['pdf_token']})
+
     def hashes(self):
         return {p.relative_to(self.root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in self.root.rglob('*') if p.is_file()}
@@ -90,7 +101,7 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             msg['content'],
             ui.render(expected, self.settings(pressure=True))
-            + '\n\n**Open a source to read the reviewed excerpt from the manual**',
+            + '\n\n' + ui.EVIDENCE_PROMPT,
         )
         for bundle in expected['context']['bundles']:
             self.assertIn(ui.text(bundle['condition_explanation']), msg['content'])
@@ -112,18 +123,24 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         before = self.hashes()
         await app.mabselect_source(action)
         msg = self.messages[-1]
+        panel = self.evidence()
         passage = expected['passage']
         quote = '\n'.join('> ' + ui.text(line) for line in passage['quote'].splitlines())
-        self.assertIn(quote, msg['content'])
-        self.assertIn('**Extrait revu du manuel**', msg['content'])
-        self.assertIn('PDF page '+str(passage['pdf_page_1based']), msg['content'])
-        self.assertIn('Printed page '+passage['printed_page_label'], msg['content'])
+        self.assertEqual(panel['selected'], pid)
+        card = panel['cards'][0]
+        self.assertEqual(card['quote'], passage['quote'])
+        self.assertEqual(card['pdf_page_1based'], passage['pdf_page_1based'])
+        self.assertEqual(card['printed_page_label'], passage['printed_page_label'])
+        self.assertNotIn(ui.HANDBOOK_URL, str(panel))
+        self.assertNotIn(quote, msg['content'])
         attachment, = msg['elements']
         self.assertIsInstance(attachment, ui.cl.File)
         self.assertEqual(attachment.name, pid + '-provenance.json')
         self.assertEqual(attachment.mime, 'application/json')
         import json
         self.assertEqual(json.loads(attachment.content), expected)
+        self.assertEqual(await app.mabselect_open_pdf(self.pdf_action(pid)),
+                         {'status': 'available', 'url': ui.HANDBOOK_URL + '#page=167'})
         self.assertEqual(before, self.hashes())
 
     async def test_unknown_fields_request_focused_clarification_without_recipe(self):
@@ -135,6 +152,11 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('confirmed diagnosis is not required', msg['content'])
         self.assertNotIn('1 M NaOH', msg['content'])
         self.assertEqual(self.state()['settings']['product'], 'MabSelect family — variant unknown')
+        await app.mabselect_source(self.source_action())
+        panel = self.evidence()
+        self.assertTrue(all(group['clarification'] for group in panel['groups']))
+        self.assertEqual({card['pdf_page_1based'] for card in panel['cards']}, {166, 167})
+        self.assertNotIn('E167-P', {card['source_id'] for card in panel['cards']})
 
     async def test_outside_product_abstains_without_incompatibility_or_substitute(self):
         await app.start()
@@ -142,6 +164,24 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('outside this documentary release', msg['content'])
         self.assertIn('does not establish incompatibility', msg['content'])
         self.assertEqual(self.state()['sources'], {})
+        self.sidebar.assert_awaited_with([])
+
+    async def test_partial_pressure_abstention_keeps_only_cleaning_evidence(self):
+        await app.start()
+        msg = await self.run_request(product='MabSelect SuRe LX', pressure=True)
+        self.assertIn('Numerical maximum pressure: No supported answer', msg['content'])
+        await app.mabselect_source(self.source_action())
+        panel = self.evidence()
+        ids = [card['source_id'] for card in panel['cards']]
+        self.assertIn('E167-P', ids)
+        self.assertIn('E167-S', ids)
+        self.assertEqual(ids.count('E167-H'), 1)
+        self.assertEqual({group['review_scope'] for group in panel['groups']}, {'Q05', 'Q06'})
+        await ui.settings_update(self.settings(cleaning=False, pressure=True))
+        self.sidebar.assert_awaited_with([])
+        await app.mabselect_submit(SimpleNamespace(payload={'token': self.state()['submit_token']}))
+        self.assertEqual(self.state()['sources'], {})
+        self.sidebar.assert_awaited_with([])
 
     async def test_withdrawal_holds_bookmarked_quote_and_keeps_independent_support(self):
         await app.start()
@@ -149,6 +189,8 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         state = self.state()
         token = next(k for k, v in state['sources'].items() if v[1] == 'E167-P')
         action = SimpleNamespace(payload={'token': token})
+        await app.mabselect_source(action)
+        self.assertTrue(self.sidebar.await_args.args[0])
         old_quote = local_registry.Registry(self.root).source('release-v01', 'E167-P')['passage']['quote']
         folder = local_registry.prepare(self.root, 'release-v02')
         approve_fixture(folder, version=2, entries=[event(self.folder, 'source', 'E167-P'),
@@ -157,12 +199,55 @@ class ChainlitMabSelectTests(unittest.IsolatedAsyncioTestCase):
         await app.mabselect_source(action)
         self.assertIn('Source held', self.messages[-1]['content'])
         self.assertNotIn(ui.text(old_quote), self.messages[-1]['content'])
+        self.sidebar.assert_awaited_with([])
         msg = await self.run_request()
         self.assertIn('held or unavailable', msg['content'])
         self.assertNotIn(ui.text(old_quote), msg['content'])
         msg = await self.run_request(context='Hydrophobic proteins, lipoproteins or lipids')
         self.assertIn('Documented support', msg['content'])
         self.assertTrue(self.state()['sources'])
+
+    async def test_withdrawal_keeps_independent_group_in_open_panel(self):
+        await app.start()
+        await self.run_request(context='Hydrophobic proteins, lipoproteins or lipids')
+        token = next(key for key, ref in self.state()['sources'].items() if ref[1] == 'E167-W')
+        action = SimpleNamespace(payload={'token': token})
+        await app.mabselect_source(action)
+        withdrawn_pdf = self.pdf_action('E167-W')
+        # A browser with this panel already open still has the old button when the authority changes.
+        folder = local_registry.prepare(self.root, 'release-v02')
+        approve_fixture(folder, version=2, entries=[event(self.folder, 'source', 'E167-W'),
+                                                   event(folder, 'source', 'E167-W', number=2)])
+        local_registry.Registry(self.root).activate('release-v02')
+        self.assertEqual(await app.mabselect_open_pdf(withdrawn_pdf), {'status': 'held'})
+        panel = self.evidence()
+        self.assertTrue(panel['held'])
+        self.assertEqual({card['source_id'] for card in panel['cards']}, {'E167-H', 'E167-LH', 'E167-D'})
+        self.assertEqual([group['review_scope'] for group in panel['groups']], ['N06'])
+        self.assertNotIn('Within the solvent route', str(panel['groups']))
+        self.assertNotIn('ethanol', str(panel['groups']))
+        self.assertEqual(await app.mabselect_open_pdf(self.pdf_action('E167-D')),
+                         {'status': 'available', 'url': ui.HANDBOOK_URL + '#page=167'})
+
+    async def test_pdf_button_is_invalid_after_settings_change_or_extra_payload(self):
+        await app.start()
+        await self.run_request()
+        await app.mabselect_source(self.source_action())
+        action = self.pdf_action('E167-P')
+        forged = SimpleNamespace(payload=dict(action.payload, url='https://example.invalid'))
+        self.assertEqual(await app.mabselect_open_pdf(forged), {'status': 'stale'})
+        await ui.settings_update(self.settings(product='MabSelect SuRe'))
+        self.assertEqual(await app.mabselect_open_pdf(action), {'status': 'stale'})
+        self.sidebar.assert_awaited_with([])
+
+    def test_external_link_is_bound_to_verified_edition_and_page(self):
+        passage = {'pdf_sha256': ui.HANDBOOK_SHA256, 'document_reference': ui.HANDBOOK_REFERENCE,
+                   'pdf_page_1based': 167, 'href': 'https://example.invalid'}
+        self.assertEqual(ui.handbook_link(passage), ui.HANDBOOK_URL + '#page=167')
+        for change in ({'pdf_sha256': 'unknown'}, {'document_reference': 'unknown'},
+                       {'pdf_page_1based': '167'}, {'pdf_page_1based': 168}):
+            with self.subTest(change=change):
+                self.assertIsNone(ui.handbook_link(dict(passage, **change)))
 
     async def test_missing_root_never_creates_or_activates_or_falls_back(self):
         missing = Path(self.temp.name)/'missing'

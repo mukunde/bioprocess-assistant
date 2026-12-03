@@ -91,7 +91,7 @@ def source_message(passage):
         f"### {text(passage['source_id'])} · PDF page {passage['pdf_page_1based']}\n\n"
         f"**Cytiva handbook** · {text(passage['document_reference'])}"
         f" · Printed page {text(passage['printed_page_label'])}\n\n"
-        f"{text(passage['scope'])}\n\n**Original passage**\n\n{quote}"
+        f"{text(passage['scope'])}\n\n**Extrait revu du manuel**\n\n{quote}"
     )
 
 
@@ -149,7 +149,7 @@ async def start():
         '### MabSelect documentary guidance\n\n'
         '1. Choose the product and context in **Settings**.\n'
         '2. Confirm your selections and choose **Find documented guidance**.\n'
-        '3. Open a citation to read the original passage.\n\n' + NOTICE,
+        '3. Open a citation to read the reviewed excerpt from the manual.\n\n' + NOTICE,
     )
 
 
@@ -268,7 +268,7 @@ async def submit(action):
                 actions.append(cl.Action(name='mabselect_source', payload={'token': token},
                                          label=ref['source_id'] + ' · PDF page ' + str(page), icon='file-text'))
         if actions:
-            body += '\n\n**Open a source to read the original passage**'
+            body += '\n\n**Open a source to read the reviewed excerpt from the manual**'
         await send_controls(state, revision, body, actions)
     except Exception:
         if current(state, revision):

@@ -206,6 +206,14 @@ async def mabselect_source(action):
         await chainlit_mabselect.source(action)
 
 
+@cl.action_callback("mabselect_open_pdf")
+async def mabselect_open_pdf(action):
+    if os.environ.get('BIOPROCESS_MODE') == 'mabselect':
+        from demo import chainlit_mabselect
+        return await chainlit_mabselect.open_pdf(action)
+    return {'status': 'unavailable'}
+
+
 @cl.action_callback('sepharose_submit')
 async def sepharose_submit(action):
     if os.environ.get('BIOPROCESS_MODE') == 'sepharose_candidate':

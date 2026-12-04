@@ -45,6 +45,14 @@ STALE = "These controls or this result are no longer current. Use the latest con
 NOTICE = ("Documentary support only: no diagnosis or operational authorization. "
           "Messages are snapshots, not live approvals. Open a source to check current authority; "
           "previously displayed text cannot be recalled after a withdrawal.")
+EVIDENCE_PROMPT = '**Open a citation to view its reviewed excerpt in the evidence panel.**'
+HANDBOOK_REFERENCE = 'CY13981-25Jan21-HB'
+HANDBOOK_SHA256 = 'a6fd949e904ec0bafbcc7d85a3be1660f2bea8949098e86c57ae43d06492946a'
+HANDBOOK_URL = (
+    'https://www.mz-at.de/media/fileadmin/user_upload/Downloads/cytiva/'
+    'Technical-Support_Datasheets_Anwendungen/'
+    'cytiva_affinity-chromatography-antibodies_hplc_technical-support.pdf'
+)
 _tracing = None
 
 
@@ -103,6 +111,72 @@ def provenance_file(source_id, view):
     )
 
 
+def handbook_link(passage):
+    page = passage['pdf_page_1based']
+    if (passage['pdf_sha256'] != HANDBOOK_SHA256
+            or passage['document_reference'] != HANDBOOK_REFERENCE
+            or type(page) is not int or page not in (166, 167)):
+        return None
+    return f'{HANDBOOK_URL}#page={page}'
+
+
+def load_evidence(refs, bundles):
+    """Recheck the displayed response against one current authority snapshot."""
+    registry = service()
+    views = {sid: registry.source(release, sid) for release, sid in refs}
+    if len({view['authority_digest'] for view in views.values()}) != 1:
+        raise ValueError('Authority changed while resolving the evidence panel')
+    eligible = []
+    for bundle in bundles:
+        reviews = set(bundle['review_ids'])
+        if all(views[sid]['status'] == 'available'
+               and views[sid]['passage'] is not None
+               and reviews <= {review['review_id'] for review in views[sid]['reviews']}
+               for sid in bundle['required_source_ids']):
+            eligible.append(bundle)
+    return views, eligible
+
+
+def condition_labels(condition):
+    kind = condition['kind']
+    if kind == 'all_of':
+        return [label for child in condition['children'] for label in condition_labels(child)]
+    if kind == 'product_in':
+        names = [name for name, value in PRODUCTS.items() if value in condition['values']]
+        return ['Product: ' + ', '.join(names)]
+    if kind == 'category_in':
+        names = [name for name, value in CONTEXTS.items() if value in condition['values']]
+        return ['Context: ' + ', '.join(names)]
+    if kind == 'source_text':
+        return [condition['text']]
+    raise ValueError('Unsupported reviewed condition')
+
+
+def evidence_panel(views, bundles, selected):
+    ids = list(dict.fromkeys(sid for bundle in bundles for sid in bundle['required_source_ids']))
+    if selected in ids:
+        ids.remove(selected)
+        ids.insert(0, selected)
+    cards = []
+    tokens = {}
+    for sid in ids:
+        view = views[sid]
+        passage = view['passage']
+        token = uuid.uuid4().hex if handbook_link(passage) else None
+        if token:
+            tokens[token] = (view['release_id'], sid)
+        cards.append({key: passage[key] for key in (
+            'source_id', 'document_reference', 'pdf_page_1based', 'printed_page_label', 'scope', 'quote',
+        )} | {'pdf_token': token})
+    groups = [{
+        'review_scope': bundle['review_scope'],
+        'clarification': all(option['role'] == 'clarification_context' for option in bundle['options']),
+        'labels': condition_labels(bundle['conditions']),
+        'source_ids': bundle['required_source_ids'],
+    } for bundle in bundles]
+    return {'cards': cards, 'groups': groups, 'selected': selected, 'held': selected not in ids}, tokens
+
+
 async def send_controls(
     state, revision, content, citations=(), *, can_submit=True,
     session_key=KEY, action_name='mabselect_submit', label='Find documented guidance',
@@ -129,7 +203,8 @@ async def send_controls(
 
 async def start():
     state = {'settings': dict(DEFAULTS), 'revision': 0, 'sources': {}, 'busy': False,
-             'submit_token': None, 'button_lock': asyncio.Lock()}
+             'bundles': [], 'pdf_tokens': {}, 'evidence_request': None, 'submit_token': None,
+             'button_lock': asyncio.Lock()}
     cl.user_session.set(KEY, state)
     # Controls and an explicit retry remain available during an authority outage.
     # Showing controls grants no authority and performs no lookup or activation.
@@ -149,7 +224,7 @@ async def start():
         '### MabSelect documentary guidance\n\n'
         '1. Choose the product and context in **Settings**.\n'
         '2. Confirm your selections and choose **Find documented guidance**.\n'
-        '3. Open a citation to read the reviewed excerpt from the manual.\n\n' + NOTICE,
+        '3. Open a citation to inspect the reviewed excerpts and their sources.\n\n' + NOTICE,
     )
 
 
@@ -166,7 +241,10 @@ async def settings_update(settings):
         return
     state['revision'] += 1
     state['sources'] = {}
+    state['bundles'] = []
+    state['pdf_tokens'] = {}
     state['submit_token'] = None
+    await close_evidence(state, state['revision'])
     try:
         request(settings)
     except (ValueError, TypeError):
@@ -238,6 +316,12 @@ def current(state, revision, session_key=KEY):
     return cl.user_session.get(session_key) is state and state['revision'] == revision
 
 
+async def close_evidence(state, revision):
+    async with state['button_lock']:
+        if current(state, revision):
+            await cl.ElementSidebar.set_elements([])
+
+
 async def submit(action):
     state = cl.user_session.get(KEY)
     if not state or not state.get('submit_token') or action.payload != {'token': state['submit_token']}:
@@ -249,8 +333,11 @@ async def submit(action):
     revision = state['revision']
     state['busy'] = True
     state['sources'] = {}
+    state['bundles'] = []
+    state['pdf_tokens'] = {}
     state['submit_token'] = None
     try:
+        await close_evidence(state, revision)
         submitted = dict(state['settings'])
         value = request(submitted)
         out = await asyncio.wait_for(asyncio.to_thread(lambda: service().evaluate(value)), timeout=15)
@@ -260,6 +347,7 @@ async def submit(action):
         body = render(out, submitted)
         actions = []
         if out['status'] != 'unavailable':
+            state['bundles'] = out['context']['bundles']
             passages = {p['source_id']: p for p in out['context']['passages']}
             for ref in out['citation_refs']:
                 token = uuid.uuid4().hex
@@ -268,36 +356,86 @@ async def submit(action):
                 actions.append(cl.Action(name='mabselect_source', payload={'token': token},
                                          label=ref['source_id'] + ' · PDF page ' + str(page), icon='file-text'))
         if actions:
-            body += '\n\n**Open a source to read the reviewed excerpt from the manual**'
+            body += '\n\n' + EVIDENCE_PROMPT
         await send_controls(state, revision, body, actions)
     except Exception:
         if current(state, revision):
             state['sources'] = {}
+            state['bundles'] = []
+            state['pdf_tokens'] = {}
             await send_controls(state, revision, UNAVAILABLE)
     finally:
         state['busy'] = False
 
 
-async def source(action):
+async def inspect_evidence(action, *, pdf=False):
     state = cl.user_session.get(KEY)
-    token = action.payload.get('token') if isinstance(action.payload, dict) else None
-    ref = state['sources'].get(token) if state and isinstance(token, str) else None
+    tokens_key = 'pdf_tokens' if pdf else 'sources'
+    token = action.payload.get('token') if isinstance(action.payload, dict) and set(action.payload) == {'token'} else None
+    ref = state.get(tokens_key, {}).get(token) if state and isinstance(token, str) else None
     if not ref:
-        await cl.Message(content=STALE).send()
-        return
-    revision = state['revision']
-    try:
-        view = await asyncio.wait_for(asyncio.to_thread(lambda: service().source(*ref)), timeout=15)
-        if not current(state, revision) or state['sources'].get(token) != ref:
+        if not pdf:
             await cl.Message(content=STALE).send()
-            return
-        if view.get('status') != 'available' or view.get('passage') is None:
-            await cl.Message(content='**Source held.** No quotation supplied under current authority. '
-                             'Resubmit the request; earlier messages remain historical snapshots.').send()
-            return
-        p = view['passage']
-        body = source_message(p) + '\n\n' + NOTICE
-        await cl.Message(content=body, elements=[provenance_file(p['source_id'], view)]).send()
+        return {'status': 'stale'} if pdf else None
+    revision = state['revision']
+    request_id = object()
+    state['evidence_request'] = request_id
+
+    def still_current():
+        return (current(state, revision) and state[tokens_key].get(token) == ref
+                and state['evidence_request'] is request_id)
+
+    try:
+        refs = tuple(state['sources'].values())
+        views, bundles = await asyncio.wait_for(
+            asyncio.to_thread(load_evidence, refs, state['bundles']), timeout=15,
+        )
+        async with state['button_lock']:
+            if not still_current():
+                if not pdf:
+                    await cl.Message(content=STALE).send()
+                return {'status': 'stale'} if pdf else None
+            selected = ref[1]
+            panel, pdf_tokens = evidence_panel(views, bundles, selected)
+            url = handbook_link(views[selected]['passage']) if not panel['held'] else None
+            elements = [cl.CustomElement(name='MabSelectEvidence', props=panel, display='side')] if bundles else []
+            await cl.ElementSidebar.set_elements(elements)
+            if elements:
+                await cl.ElementSidebar.set_title('Evidence panel')
+            if not still_current():
+                await cl.ElementSidebar.set_elements([])
+                return {'status': 'stale'} if pdf else None
+            state['pdf_tokens'] = pdf_tokens
+            if pdf:
+                if url:
+                    return {'status': 'available', 'url': url}
+                if not elements:
+                    await cl.Message(content='**Source held.** No PDF opened under current authority.').send()
+                return {'status': 'held' if panel['held'] else 'unavailable'}
+            if panel['held']:
+                await cl.Message(content='**Source held.** No quotation supplied for this citation under current authority. '
+                                 'Resubmit the request; earlier messages remain historical snapshots.').send()
+                return
+            await cl.Message(
+                content='Evidence panel opened for ' + text(selected) + '.',
+                elements=[provenance_file(selected, views[selected])],
+            ).send()
     except Exception:
-        await cl.Message(content=UNAVAILABLE if current(state, revision)
-                         and state['sources'].get(token) == ref else STALE).send()
+        async with state['button_lock']:
+            if still_current():
+                state['pdf_tokens'] = {}
+                await cl.ElementSidebar.set_elements([])
+                if not pdf:
+                    await cl.Message(content=UNAVAILABLE).send()
+                return {'status': 'unavailable'} if pdf else None
+            if not pdf:
+                await cl.Message(content=STALE).send()
+            return {'status': 'stale'} if pdf else None
+
+
+async def source(action):
+    await inspect_evidence(action)
+
+
+async def open_pdf(action):
+    return await inspect_evidence(action, pdf=True)

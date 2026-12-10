@@ -16,6 +16,11 @@ from scripts.view_graph_chat_traces import page, read_traces
 from tests.test_reliability import final_response, graph_result, tool_response
 
 
+# Byte-for-byte seed from b4dd91fd2862ba91449e36011d93c2d3d7d2a883.
+# The benchmark verifies it against the original H01–H08 digest.
+HELD_OUT_FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "graph_chat_held_out"
+
+
 def simulate(output_dir=None, *, oversized=False, runner=run_benchmark):
     client = Mock()
     api = client.with_options.return_value.messages
@@ -81,6 +86,7 @@ class GraphChatBenchmarkTests(unittest.TestCase):
             self.assertEqual(count.kwargs["output_config"], agent.SELECTION_OUTPUT)
             self.assertEqual(create.kwargs, {**count.kwargs, "max_tokens": 1536})
 
+    @patch("graph_chat_benchmark.ROOT", HELD_OUT_FIXTURE_ROOT)
     def test_pressure_validation_runs_six_reviewed_cases_once(self):
         client = Mock()
         api = client.with_options.return_value.messages
@@ -148,6 +154,7 @@ class GraphChatBenchmarkTests(unittest.TestCase):
                     run_pressure_validation(client, output_dir=tmp, simulated=True)
         self.assertEqual(client.mock_calls, [])
 
+    @patch("graph_chat_benchmark.ROOT", HELD_OUT_FIXTURE_ROOT)
     def test_pressure_plan_over_ceiling_blocks_before_counting_or_generating(self):
         client = Mock()
         with patch("graph_chat_benchmark.PRESSURE_CEILING_USD", Decimal("0.75")):
@@ -157,6 +164,7 @@ class GraphChatBenchmarkTests(unittest.TestCase):
         api.count_tokens.assert_not_called()
         api.create.assert_not_called()
 
+    @patch("graph_chat_benchmark.ROOT", HELD_OUT_FIXTURE_ROOT)
     def test_held_out_runs_one_pass_with_frozen_prompts_and_structured_output(self):
         client = Mock()
         api = client.with_options.return_value.messages
@@ -218,6 +226,23 @@ class GraphChatBenchmarkTests(unittest.TestCase):
                     run_held_out(client, output_dir=tmp, simulated=True)
             self.assertEqual(list(Path(tmp).iterdir()), [changed])
         self.assertEqual(client.mock_calls, [])
+
+    def test_frozen_runs_reject_changed_seed_before_using_client(self):
+        pinned_seed = HELD_OUT_FIXTURE_ROOT / "graph" / "seed.cypher"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            seed = root / "graph" / "seed.cypher"
+            seed.parent.mkdir()
+            seed.write_bytes(pinned_seed.read_bytes() + b"\n// Changed fixture\n")
+            for runner in (run_held_out, run_pressure_validation):
+                with self.subTest(runner=runner.__name__):
+                    client = Mock()
+                    output_dir = root / "output"
+                    with patch("graph_chat_benchmark.ROOT", root):
+                        with self.assertRaisesRegex(ValueError, "Graph seed does not match"):
+                            runner(client, output_dir=output_dir)
+                    self.assertEqual(client.mock_calls, [])
+                    self.assertFalse(output_dir.exists())
 
     def test_structured_plan_under_original_ceiling_aborts_before_preflight(self):
         client = Mock()
